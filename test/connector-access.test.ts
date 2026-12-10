@@ -33,7 +33,7 @@ describe("live connector authorization", () => {
       assert.equal(String(url), "http://127.0.0.1:5360/client/access");
       assert.equal(options?.redirect, "error");
       assert.equal(new Headers(options?.headers).get("authorization"), "Bearer " + token);
-      return allowed ? Response.json({ allowed }) : new Response(null, { status: 403 });
+      return allowed ? Response.json({ allowed, manage: false, capabilities: ["read"], allowedIps: null }) : new Response(null, { status: 403 });
     };
     assert.equal(await read(), 200);
     allowed = false;

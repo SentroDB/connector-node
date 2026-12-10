@@ -35,13 +35,11 @@ export class RouterManager {
 
   constructor() {
     this.router = new Router();
-    this.router.use(bodyParser({ jsonLimit: "50mb" }));
     this.router.all(
       "(.*)",
       cors({ credentials: true, maxAge: 24 * 3600, privateNetworkAccess: true })
     );
     this.router.use(async (ctx, next) => {
-      console.log(ctx.path);
       if (ctx.path === "/validate" || ctx.path === "/health") {
         return next();
       }
@@ -55,10 +53,23 @@ export class RouterManager {
     });
   }
 
+  private readonly parse = bodyParser({ jsonLimit: "50mb" });
+  private readonly parsePublic = bodyParser({ jsonLimit: "8kb" });
+
   addRoute(route: Route) {
-    this.router[route.method](route.path, async (ctx, next) => {
-      ctx.body = await route.callback(ctx);
-      next();
+    this.router[route.method](route.path, async (ctx) => {
+      const isPublic = route.path === "/health" || route.path === "/validate";
+      const access = ctx.state.access;
+      // Unclassified operations (SQL, custom actions, configuration) require management.
+      if (!isPublic && !(route.capability
+        ? access?.capabilities.includes(route.capability)
+        : access?.manage === true)) {
+        ctx.status = 403;
+        ctx.body = { error: "forbidden", reason: "insufficient_permissions" };
+        return;
+      }
+      const parse = isPublic ? this.parsePublic : this.parse;
+      await parse(ctx, async () => { ctx.body = await route.callback(ctx); });
     });
   }
 
@@ -139,6 +150,7 @@ export class RouterManager {
       {
         path: "/",
         method: "get",
+        capability: "read",
         callback: () => {
           return { message: "Hello World" };
         },
@@ -146,6 +158,7 @@ export class RouterManager {
       {
         path: "/ping",
         method: "get",
+        capability: "read",
         callback: () => {
           return { message: "pong" };
         },
@@ -168,6 +181,7 @@ export class RouterManager {
       {
         path: "/getSchema",
         method: "get",
+        capability: "read",
         callback: (ctx) => {
           return this.getSchema(ctx);
         },
@@ -648,11 +662,13 @@ export class RouterManager {
       {
         path: "/views",
         method: "get",
+        capability: "read",
         callback: () => ViewsStore.instance.list(),
       },
       {
         path: "/views/:slug",
         method: "get",
+        capability: "read",
         callback: (ctx) => {
           const view = ViewsStore.instance.get(ctx.params.slug);
           if (!view) {

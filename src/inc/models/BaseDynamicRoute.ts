@@ -619,16 +619,19 @@ export class DynamicModelRoute extends BaseDynamicModelRoutes {
     return this.guarded([
       {
         path: this.getSubPath("getColumns"),
+        capability: "read",
         method: "get",
         callback: (ctx) => this.getColumns(),
       },
       {
         path: this.getSubPath("getData"),
+        capability: "read",
         method: "post",
         callback: (ctx) => this.getData(ctx),
       },
       {
         path: this.getSubPath("getSingleData"),
+        capability: "read",
         method: "post",
         callback: (ctx) => this.getSingleData(ctx),
       },
@@ -644,21 +647,25 @@ export class DynamicModelRoute extends BaseDynamicModelRoutes {
       },
       {
         path: this.getSubPath("insert"),
+        capability: "create",
         method: "post",
         callback: (ctx) => this.insert(ctx),
       },
       {
         path: this.getSubPath("delete"),
+        capability: "delete",
         method: "post",
         callback: (ctx) => this.delete(ctx),
       },
       {
         path: this.getSubPath("update"),
+        capability: "update",
         method: "post",
         callback: (ctx) => this.update(ctx),
       },
       {
         path: this.getSubPath("getRelatedIds"),
+        capability: "read",
         method: "post",
         callback: (ctx) => this.getRelatedIds(ctx),
       },

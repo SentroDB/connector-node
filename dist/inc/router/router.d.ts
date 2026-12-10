@@ -5,6 +5,8 @@ export declare class RouterManager {
     router: Router;
     serverMounter: ServerMounter;
     constructor();
+    private readonly parse;
+    private readonly parsePublic;
     addRoute(route: Route): void;
     private deepMerge;
     private applyCustomizations;

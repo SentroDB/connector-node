@@ -12,6 +12,7 @@ export type ConnectorConfig = {
 export type HttpCallback = (req: IncomingMessage, res: ServerResponse) => void;
 
 export type Route = {
+    capability?: "read" | "create" | "update" | "delete";
     path: string;
     method: 'get' | 'post' | 'put' | 'delete' | 'patch';
     callback: (ctx: Context) => any;

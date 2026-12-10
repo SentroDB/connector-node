@@ -10,19 +10,6 @@ type RequestLike = {
   };
 };
 
-const takeFirstHeaderValue = (value: HeaderValue): string | null => {
-  if (Array.isArray(value)) {
-    return takeFirstHeaderValue(value[0]);
-  }
-
-  if (typeof value !== "string") {
-    return null;
-  }
-
-  const first = value.split(",")[0]?.trim();
-  return first ? first : null;
-};
-
 export const normalizeIpAddress = (
   value: string | null | undefined,
 ): string | null => {
@@ -59,15 +46,20 @@ export const normalizeIpAddress = (
 };
 
 export const getRequestIp = (request: RequestLike): string | null => {
-  const forwardedIp = takeFirstHeaderValue(request.headers?.["x-forwarded-for"]);
-  const realIp = takeFirstHeaderValue(request.headers?.["x-real-ip"]);
-
-  return (
-    normalizeIpAddress(forwardedIp) ??
-    normalizeIpAddress(realIp) ??
-    normalizeIpAddress(request.ip) ??
-    normalizeIpAddress(request.socket?.remoteAddress ?? null)
-  );
+  const peer = normalizeIpAddress(request.socket?.remoteAddress ?? request.ip);
+  if (!peer) return null;
+  // Only explicitly configured reverse proxies may supply the client address.
+  const proxies = new Set((process.env.SENTRO_TRUSTED_PROXIES ?? '')
+    .split(',').map(normalizeIpAddress).filter(Boolean));
+  if (!proxies.has(peer)) return peer;
+  const header = request.headers?.['x-forwarded-for'];
+  const chain = (Array.isArray(header) ? header.join(',') : header ?? '').split(',');
+  for (const value of chain.reverse()) {
+    const address = normalizeIpAddress(value);
+    if (!address) return null;
+    if (!proxies.has(address)) return address;
+  }
+  return null;
 };
 
 export const isIpAllowed = (
