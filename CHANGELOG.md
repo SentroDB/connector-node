@@ -1,5 +1,11 @@
 # Connector release notes
 
+## 1.0.13
+
+- Write generated types to the project's own `.admin` folder instead of the folder above it, once per start.
+- Leave database-calculated columns out of updates, so records that contain them can be edited.
+- Fix empty `Insert_*` types. Code that creates records with missing or wrong fields may now show type errors.
+
 ## 1.0.12 · Local release candidate
 
 - Check current membership, billing, data permissions and IP restrictions before each protected request. SQL, custom actions and configuration require Owner or Admin access.

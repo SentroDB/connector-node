@@ -1,6 +1,6 @@
 {
   "name": "@sentrodb/connector-node",
-  "version": "1.0.12",
+  "version": "1.0.13",
   "description": "SentroDB Connector using Node",
   "files": ["dist"],
   "main": "dist/index.js",
