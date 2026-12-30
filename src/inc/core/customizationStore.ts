@@ -1,5 +1,5 @@
 import type { CustomTable, CustomColumn } from "@sentrodb/connector-node-types";
-import { ColumnName } from "../types/modelCustomizer";
+import type { ColumnName, ExtendedSegment } from "../types/modelCustomizer";
 import DBManagerTypes from "@sentrodb/connector-node-types";
 import {
   ADMIN_DIR_NAME,
@@ -36,6 +36,9 @@ export class CustomizationStore {
     [];
   private webhooks: WebhookConfig[] = [];
   private serverMounter: ServerMounter = ServerMounter.instance;
+  private loaded = false;
+  /** Ids of code-defined segments from the saved file, by table and slug */
+  private savedSegmentIds = new Map<string, string>();
 
   static get instance() {
     if (!this.#CustomizationStore) {
@@ -45,9 +48,61 @@ export class CustomizationStore {
   }
 
   public load() {
+    this.ensureLoaded();
+    // Persist the removal of anything code no longer defines
+    this.writeFile();
+  }
+
+  /**
+   * Customizers run before `load()`, so every access goes through here;
+   * otherwise their first write would replace the saved file.
+   */
+  private ensureLoaded() {
+    if (this.loaded) return;
     const data = this.readFile();
-    this.customizations = data.customizations;
+    this.customizations = data.customizations.map((c) => this.dropCodeDefined(c));
     this.webhooks = data.webhooks;
+    this.loaded = true;
+  }
+
+  /**
+   * Code is the source of truth for what it defines, and customizers add it
+   * again on every start. Dropping the saved copy avoids duplicates and
+   * removes definitions that were deleted from the code.
+   */
+  private dropCodeDefined(
+    saved: DBManagerTypes.Customization<DBManagerSchema.TableName>
+  ): DBManagerTypes.Customization<DBManagerSchema.TableName> {
+    const segments = (saved.customization.segments ?? []) as ExtendedSegment[];
+    for (const s of segments) {
+      this.savedSegmentIds.set(`${saved.name}/${s.slug}`, s.id);
+    }
+
+    const seen = new Set<string>();
+    return {
+      ...saved,
+      customization: {
+        ...saved.customization,
+        // These need a callback, so they can only come from code
+        displayFields: [],
+        tableActions: [],
+        recordActions: [],
+        segments: segments.filter((s) => s.source !== "code"),
+      },
+      // Older versions saved every column twice; the first entry is the one in use
+      columns: (saved.columns ?? []).filter(
+        (c) => !seen.has(c.name) && seen.add(c.name)
+      ),
+    };
+  }
+
+  /** Id the segment had before the restart, so references to it stay valid. */
+  public getSavedSegmentId(
+    table: DBManagerSchema.TableName,
+    slug: string
+  ): string | undefined {
+    this.ensureLoaded();
+    return this.savedSegmentIds.get(`${table}/${slug}`);
   }
 
   private readFile(): FileShape {
@@ -133,6 +188,7 @@ export class CustomizationStore {
   public addCustomization(
     customization: DBManagerTypes.Customization<DBManagerSchema.TableName>
   ) {
+    this.ensureLoaded();
     const existingCustomization = this.customizations.find(
       (c) => c.name === customization.name
     );
@@ -148,6 +204,7 @@ export class CustomizationStore {
       );
       if (table) {
         table.columns.forEach((c) => {
+          if (customization.columns.some((existing) => existing.name === c.name)) return;
           customization.columns.push({
             name: c.name,
             customization: EMPTY_COLUMN_CUSTOMIZATION,
@@ -169,6 +226,7 @@ export class CustomizationStore {
     column: ColumnName<T>,
     customization: Partial<DBManagerTypes.CustomColumn>
   ) {
+    this.ensureLoaded();
     const existingCustomization = this.customizations.find(
       (c) => c.name === table
     );
@@ -223,6 +281,7 @@ export class CustomizationStore {
   public getCustomization(
     modelName: DBManagerSchema.TableName
   ): DBManagerTypes.Customization<DBManagerSchema.TableName> {
+    this.ensureLoaded();
     return (
       this.customizations.find((c) => c.name === modelName) ?? {
         name: modelName,
@@ -239,16 +298,19 @@ export class CustomizationStore {
   }
 
   public getAll(): DBManagerTypes.Customization<DBManagerSchema.TableName>[] {
+    this.ensureLoaded();
     return this.customizations;
   }
 
   // ─── Webhooks ───
 
   public getWebhooks(): WebhookConfig[] {
+    this.ensureLoaded();
     return this.webhooks;
   }
 
   public setWebhooks(webhooks: WebhookConfig[]): void {
+    this.ensureLoaded();
     this.webhooks = webhooks;
     this.writeFile();
   }

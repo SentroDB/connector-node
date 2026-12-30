@@ -12,6 +12,7 @@ import { WebhookEngine } from "../services/webhook-engine";
 import { ApprovalRequiredError } from "../services/approval-store";
 import { requireApproval, respondWithPending } from "../utils/approval-http";
 import type { JunctionWriteSpec } from "../types/db";
+import type { ExtendedSegment } from "../types/modelCustomizer";
 import {
   assertKnownColumns,
   assertValidConditions,
@@ -159,7 +160,7 @@ export class DynamicModelRoute extends BaseDynamicModelRoutes {
     const segmentSlug =
       (ctx.request.query?.segment as string | undefined) ||
       (before as { segment?: string }).segment;
-    const segment = segmentSlug
+    const segment: ExtendedSegment | undefined = segmentSlug
       ? CustomizationStore.instance
         .getCustomization(this.baseModelName)
         .customization.segments?.find((s) => s.slug === segmentSlug)
@@ -181,7 +182,7 @@ export class DynamicModelRoute extends BaseDynamicModelRoutes {
 
     const validOrderDir = (d: unknown): "asc" | "desc" =>
       d === "asc" || d === "desc" ? d : "asc";
-    const orderDirection = validOrderDir(before.orderDirection);
+    let orderDirection = validOrderDir(before.orderDirection);
 
     const rawSearch = (before.search ?? "").toString().trim();
     let searchColumns = Array.isArray(before.searchColumns)
@@ -210,6 +211,12 @@ export class DynamicModelRoute extends BaseDynamicModelRoutes {
         "columns",
         getPhysicalColumnNames(schemaTable),
       );
+    }
+
+    // Fall back to the segment's default sort when the request has none
+    if (!orderBy && segment?.orderBy) {
+      orderBy = segment.orderBy.column;
+      orderDirection = validOrderDir(segment.orderBy.direction);
     }
 
     if (!orderBy || !columnNames.has(orderBy)) {
@@ -323,6 +330,21 @@ export class DynamicModelRoute extends BaseDynamicModelRoutes {
       ...(table.customization ?? {}),
       ...(body ?? {}),
     };
+
+    // Clients may drop `source`; without it a code-defined segment would be
+    // kept as a UI one after it is removed from the code
+    const codeSegmentIds = new Set(
+      (
+        (CustomizationStore.instance.getCustomization(this.baseModelName)
+          .customization.segments ?? []) as ExtendedSegment[]
+      )
+        .filter((s) => s.source === "code")
+        .map((s) => s.id)
+    );
+    merged.segments = ((merged.segments ?? []) as ExtendedSegment[]).map(
+      ({ source: _source, ...s }) =>
+        codeSegmentIds.has(s.id) ? { ...s, source: "code" as const } : s
+    );
 
     // Persist to the central store
     CustomizationStore.instance.addCustomization({

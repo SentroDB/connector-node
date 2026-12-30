@@ -16,6 +16,9 @@ import type {
   Operation,
   ResultArrayByOp,
   ColumnName,
+  ExtendedSegment,
+  TypedSegmentCondition,
+  TypedSegmentOrderBy,
 } from "../types/modelCustomizer";
 import { randomId, slugify, toArray, uniqueSlug } from "../utils/helpers";
 
@@ -240,40 +243,54 @@ export class ModelCustomizer<T extends DBManagerSchema.TableName> {
   /* ----------------- Segments ------------- */
 
   /**
-   * Create a new segment for this table.
+   * Create a new segment for this table. Code is the source of truth: a saved
+   * segment with the same slug is replaced, including edits made in the UI.
    * @param input.name - Display name (required)
    * @param input.conditions - AND-merged WHERE conditions (defaults to [])
+   * @param input.orderBy - Default row sort; a sort chosen by the user takes precedence
+   * @param input.columns - Columns shown in the table view, in this order (defaults to all).
+   *   Display only: the API still returns every column.
+   * @param input.icon - Lucide icon name in kebab-case, e.g. "circle-check"
    * @param input.visibility - "visible" | "hidden" (defaults to "visible")
    * @param input.slug - Optional explicit slug; auto-generated from name if omitted
    * @returns the created Segment
    */
   createSegment(input: {
     name: string;
-    conditions?: SegmentCondition[];
+    conditions?: TypedSegmentCondition<T>[];
+    orderBy?: TypedSegmentOrderBy<T>;
+    columns?: ColumnName<T>[];
+    icon?: string;
     visibility?: SegmentVisibility;
     slug?: string;
   }): Segment {
     const customization = this.customizationStore.getCustomization(this.table);
-    const segments = customization.customization.segments ?? [];
-    const slug = uniqueSlug(input.slug ?? input.name, segments.map((s) => s.slug));
-    const order = segments.length
-      ? Math.max(...segments.map((s) => s.order)) + 1
-      : 0;
+    const segments = [
+      ...((customization.customization.segments ?? []) as ExtendedSegment[]),
+    ].sort((a, b) => a.order - b.order);
+    const fromCode = segments.filter((s) => s.source === "code");
+    const slug = uniqueSlug(input.slug ?? input.name, fromCode.map((s) => s.slug));
+    const fromUi = segments.filter((s) => s.source !== "code" && s.slug !== slug);
 
-    const segment: Segment = {
-      id: randomId(),
+    const segment: ExtendedSegment = {
+      id: this.customizationStore.getSavedSegmentId(this.table, slug) ?? randomId(),
       slug,
       name: input.name,
-      conditions: input.conditions ?? [],
+      conditions: (input.conditions ?? []) as SegmentCondition[],
+      ...(input.orderBy ? { orderBy: input.orderBy } : {}),
+      ...(input.columns ? { columns: input.columns } : {}),
+      ...(input.icon ? { icon: input.icon } : {}),
       visibility: input.visibility ?? "visible",
-      order,
+      order: fromCode.length,
+      source: "code",
     };
 
     this.customizationStore.addCustomization({
       ...customization,
       customization: {
         ...customization.customization,
-        segments: [...segments, segment],
+        // Segments from code come first, in the order they are defined
+        segments: [...fromCode, segment, ...fromUi].map((s, i) => ({ ...s, order: i })),
       },
     });
 
@@ -284,7 +301,15 @@ export class ModelCustomizer<T extends DBManagerSchema.TableName> {
    * Update a segment by slug. Slug itself can be changed via `patch.slug`
    * (will be re-slugified and de-duplicated against other segments).
    */
-  updateSegment(slug: string, patch: Partial<Omit<Segment, "id">>): Segment | null {
+  updateSegment(
+    slug: string,
+    patch: Partial<Omit<Segment, "id" | "conditions" | "orderBy" | "columns">> & {
+      conditions?: TypedSegmentCondition<T>[];
+      orderBy?: TypedSegmentOrderBy<T>;
+      columns?: ColumnName<T>[];
+      icon?: string;
+    }
+  ): Segment | null {
     const customization = this.customizationStore.getCustomization(this.table);
     const segments = customization.customization.segments ?? [];
     const idx = segments.findIndex((s) => s.slug === slug);
@@ -297,7 +322,7 @@ export class ModelCustomizer<T extends DBManagerSchema.TableName> {
 
     const updated: Segment = {
       ...segments[idx],
-      ...patch,
+      ...(patch as Partial<Segment>),
       slug: nextSlug,
     };
     const nextSegments = [...segments];
