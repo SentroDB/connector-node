@@ -6,6 +6,9 @@ export type GuardColumn = {
     name: string;
     primary_key?: boolean;
     isMany?: boolean;
+    autoincrement?: boolean;
+    isGenerated?: boolean;
+    generatedType?: string;
 };
 export type GuardTable = {
     name: string;
@@ -20,6 +23,12 @@ export declare const MAX_DELETE_RECORDS = 500;
 export declare function getPrimaryKeyColumns(table: GuardTable): string[];
 /** Columns that exist as real SQL columns on the table. */
 export declare function getPhysicalColumnNames(table: GuardTable): Set<string>;
+/**
+ * Drop columns the database calculates itself (GENERATED ALWAYS AS ...). Edit
+ * forms send the whole record back, and the database rejects any update that
+ * assigns such a column, even with its current value.
+ */
+export declare function omitComputedColumns(table: GuardTable, payload: Record<string, any>): Record<string, any>;
 /**
  * Reject any name that is not a column of the table. `allowed` decides which
  * columns count (e.g. M2M synthetic columns are valid in a write payload but

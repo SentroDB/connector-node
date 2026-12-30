@@ -363,8 +363,12 @@ function enumRefForColumn(col: Column): string {
 }
 
 function isGenerated(col: Column): boolean {
+  // generatedType is "none" (not empty) for ordinary columns
+  const generatedType = (col.generatedType ?? "").trim();
   return (
-    !!col.autoincrement || !!(col.generatedType && col.generatedType.trim())
+    !!col.autoincrement ||
+    !!col.isGenerated ||
+    (generatedType !== "" && generatedType !== "none")
   );
 }
 function hasDefault(col: Column): boolean {

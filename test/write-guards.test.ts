@@ -9,6 +9,7 @@ import {
   buildPrimaryKeyWheres,
   MAX_DELETE_RECORDS,
   RequestValidationError,
+  omitComputedColumns,
 } from "../src/inc/utils/write-guards";
 
 const users = {
@@ -198,5 +199,24 @@ describe("column validation", () => {
       RequestValidationError,
     );
     assert.throws(() => assertValidConditions(users, "email = 1"), RequestValidationError);
+  });
+});
+
+describe("omitComputedColumns", () => {
+  it("drops calculated columns and keeps identity, uuid and plain ones", () => {
+    const table = {
+      name: "invoices",
+      columns: [
+        { name: "id", autoincrement: true, isGenerated: true, generatedType: "sequence" },
+        { name: "ref", isGenerated: true, generatedType: "uuid" },
+        { name: "tax", isGenerated: false, generatedType: "none" },
+        { name: "total", isGenerated: true, generatedType: "none" },
+      ],
+    };
+    assert.deepEqual(omitComputedColumns(table, { id: 1, ref: "a", tax: 5, total: 105 }), {
+      id: 1,
+      ref: "a",
+      tax: 5,
+    });
   });
 });

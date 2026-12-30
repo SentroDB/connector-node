@@ -2,6 +2,7 @@ import type { CustomTable, CustomColumn } from "@sentrodb/connector-node-types";
 import { ColumnName } from "../types/modelCustomizer";
 import DBManagerTypes from "@sentrodb/connector-node-types";
 import {
+  ADMIN_DIR_NAME,
   CUSTOMIZATIONS_FILE_NAME,
   EMPTY_COLUMN_CUSTOMIZATION,
   EMPTY_TABLE_CUSTOMIZATION,
@@ -102,11 +103,16 @@ export class CustomizationStore {
     };
     fs.writeFileSync(filePath, JSON.stringify(data, null, 2), "utf-8");
 
+    // Before start, ServerMounter.init() writes the types once with every
+    // customization applied. Writing intermediate states here would change the
+    // file on each boot and make watch mode restart forever.
+    if (!this.serverMounter.server) return;
+
     try {
       const result = generateDbManagerTypes(
         ServerMounter.instance.schemaDetails,
         {
-          outDir: "../.admin",
+          outDir: ADMIN_DIR_NAME,
           fileName: "types.ts",
           preferRequireMain: true,
           banner: "Derived from schemaDetails + customizations.json",

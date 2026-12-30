@@ -19,6 +19,7 @@ import {
   buildPrimaryKeyWheres,
   getPhysicalColumnNames,
   RequestValidationError,
+  omitComputedColumns,
 } from "../utils/write-guards";
 import { deleteRecordsByPrimaryKey } from "../services/record-deleter";
 
@@ -488,7 +489,7 @@ export class DynamicModelRoute extends BaseDynamicModelRoutes {
 
     const { data, junctions } = splitM2MPayload(
       this.getSchemaTable(),
-      patch as Record<string, any>,
+      omitComputedColumns(this.getSchemaTable(), patch as Record<string, any>),
     );
 
     const rows = await db.update({

@@ -5,10 +5,11 @@ import { DatabaseHandler } from "../types/db";
 import DBManagerTypes from "@sentrodb/connector-node-types";
 import { ConnectorConfig, HttpCallback } from "../types/global";
 import { RouterManager } from '../router/router';
-import { EMPTY_SCHEMA_DETAILS } from '../utils/constants';
+import { ADMIN_DIR_NAME, EMPTY_SCHEMA_DETAILS } from '../utils/constants';
 import { createServer } from 'http';
 import { generateDbManagerTypes } from '../generators/types.generator';
 import Connector from './connector';
+import { CustomizationStore } from './customizationStore';
 import JsonParserMiddleware from '../middlewares/jsonParser';
 
 export default class ServerMounter {
@@ -40,10 +41,11 @@ export default class ServerMounter {
 
     // write types file
     generateDbManagerTypes(this.schemaDetails, {
-      outDir: ".admin",
+      outDir: ADMIN_DIR_NAME,
       fileName: "types.ts",
       preferRequireMain: false,
-      banner: "Derived from schemaDetails",
+      banner: "Derived from schemaDetails + customizations.json",
+      customizations: CustomizationStore.instance.getAll(),
       skipIfUnchanged: true,
     });
   }

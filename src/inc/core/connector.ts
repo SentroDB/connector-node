@@ -42,8 +42,9 @@ export default class Connector {
       throw new Error("Config is not set");
     }
 
-    this.serverMounter.init();
+    // Load first: init() writes the types file from the loaded customizations
     CustomizationStore.instance.load();
+    this.serverMounter.init();
     WebhookStore.instance.load();
     ApprovalStore.instance.load();
 

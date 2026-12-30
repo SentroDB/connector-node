@@ -1,5 +1,5 @@
 import DBManagerTypes, { Customization, SchemaDetails } from "@sentrodb/connector-node-types";
-import { CUSTOMIZATIONS_FILE_NAME, EMPTY_COLUMN_CUSTOMIZATION, EMPTY_TABLE_CUSTOMIZATION } from "../utils/constants";
+import { ADMIN_DIR_NAME, CUSTOMIZATIONS_FILE_NAME, EMPTY_COLUMN_CUSTOMIZATION, EMPTY_TABLE_CUSTOMIZATION } from "../utils/constants";
 import path from "path";
 import fs from "graceful-fs";
 import ServerMounter from "../core/serverMounter";
@@ -115,7 +115,7 @@ export class Customizer {
 
         try {
             const result = generateDbManagerTypes(this.serverMounter.schemaDetails, {
-                outDir: "../.admin",
+                outDir: ADMIN_DIR_NAME,
                 fileName: "types.ts",
                 preferRequireMain: true,
                 banner: "Derived from schemaDetails + customizations.json",

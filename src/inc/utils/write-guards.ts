@@ -7,6 +7,9 @@ export type GuardColumn = {
   name: string;
   primary_key?: boolean;
   isMany?: boolean;
+  autoincrement?: boolean;
+  isGenerated?: boolean;
+  generatedType?: string;
 };
 
 export type GuardTable = {
@@ -42,6 +45,23 @@ export function getPrimaryKeyColumns(table: GuardTable): string[] {
 /** Columns that exist as real SQL columns on the table. */
 export function getPhysicalColumnNames(table: GuardTable): Set<string> {
   return new Set(table.columns.filter((c) => !c.isMany).map((c) => c.name));
+}
+
+/**
+ * Drop columns the database calculates itself (GENERATED ALWAYS AS ...). Edit
+ * forms send the whole record back, and the database rejects any update that
+ * assigns such a column, even with its current value.
+ */
+export function omitComputedColumns(
+  table: GuardTable,
+  payload: Record<string, any>,
+): Record<string, any> {
+  const computed = new Set(
+    table.columns
+      .filter((c) => c.isGenerated && c.generatedType === "none" && !c.autoincrement)
+      .map((c) => c.name),
+  );
+  return Object.fromEntries(Object.entries(payload).filter(([name]) => !computed.has(name)));
 }
 
 /**
