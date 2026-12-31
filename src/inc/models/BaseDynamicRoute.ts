@@ -567,20 +567,21 @@ export class DynamicModelRoute extends BaseDynamicModelRoutes {
       actionId: string;
       records: DBManagerSchema.RowBy<typeof tableName>[];
       segmentId?: string;
+      input?: unknown;
     };
     const segmentId = body.segmentId || this.resolveSegmentIdFromQuery(ctx);
     const action = ActionRegistry.instance.getTableAction(tableName, body.actionId, segmentId);
     if (!action) {
       ctx.status = 404;
-      return { success: false, error: "Table Action not found" };
+      return { success: false, message: "Table Action not found", error: "Table Action not found" };
     }
     try {
       console.log("Table Action called", action);
       const db = ServerMounter.instance.databaseHandler;
-      await action(ctx.request, body.records, db);
+      await action(ctx.request, body.records, db, body.input);
       return { success: true };
     } catch (error) {
-      return { success: false, error };
+      return this.actionFailed(ctx, body.actionId, error);
     }
   }
 
@@ -590,21 +591,32 @@ export class DynamicModelRoute extends BaseDynamicModelRoutes {
       actionId: string;
       record: DBManagerSchema.RowBy<typeof tableName>;
       segmentId?: string;
+      input?: unknown;
     };
     const segmentId = body.segmentId || this.resolveSegmentIdFromQuery(ctx);
     const action = ActionRegistry.instance.getDetailAction(tableName, body.actionId, segmentId);
     if (!action) {
       ctx.status = 404;
-      return { success: false, error: "Record Action not found" };
+      return { success: false, message: "Record Action not found", error: "Record Action not found" };
     }
     try {
       console.log("Record Action called", action);
       const db = ServerMounter.instance.databaseHandler;
-      await action(ctx.request, body.record, db);
+      await action(ctx.request, body.record, db, body.input);
       return { success: true };
     } catch (error) {
-      return { success: false, error };
+      return this.actionFailed(ctx, body.actionId, error);
     }
+  }
+
+  /** Report a failed action with an error status, so clients don't treat it as a success. */
+  private actionFailed(ctx: Context, actionId: string, error: unknown) {
+    console.error(`Action "${actionId}" on "${this.baseModelName}" failed`, error);
+    const message =
+      (error instanceof Error ? error.message : typeof error === "string" ? error : "") ||
+      "Action failed";
+    ctx.status = error instanceof RequestValidationError ? error.status : 500;
+    return { success: false, message, error: message };
   }
 
   /**

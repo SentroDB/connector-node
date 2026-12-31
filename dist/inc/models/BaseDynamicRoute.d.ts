@@ -84,18 +84,22 @@ export declare class DynamicModelRoute extends BaseDynamicModelRoutes {
     }>;
     callTableAction(ctx: Context): Promise<{
         success: boolean;
-        error?: undefined;
+        message: string;
+        error: string;
     } | {
         success: boolean;
-        error: unknown;
+        message?: undefined;
+        error?: undefined;
     }>;
     callRecordAction(ctx: Context): Promise<{
         success: boolean;
-        error?: undefined;
+        message: string;
+        error: string;
     } | {
         success: boolean;
-        error: unknown;
     }>;
+    /** Report a failed action with an error status, so clients don't treat it as a success. */
+    private actionFailed;
     /**
      * Resolve a segment id from a `segment` query/body slug by consulting the
      * customization store. Returns undefined when no matching segment exists.

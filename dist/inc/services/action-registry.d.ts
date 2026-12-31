@@ -7,20 +7,20 @@ export declare class ActionRegistry {
     /**
      * Register a table action for a specific table (optionally scoped to a segment)
      */
-    registerTableAction<T extends DBManagerSchema.TableName>(table: T, id: string, callback: (request: any, records: DBManagerSchema.RowBy<T>[], db: any) => any, segmentId?: string): void;
+    registerTableAction<T extends DBManagerSchema.TableName>(table: T, id: string, callback: (request: any, records: DBManagerSchema.RowBy<T>[], db: any, input?: unknown) => any, segmentId?: string): void;
     /**
      * Register a detail action for a specific table (optionally scoped to a segment)
      */
-    registerDetailAction<T extends DBManagerSchema.TableName>(table: T, id: string, callback: (request: any, record: DBManagerSchema.RowBy<T>, db: any) => any, segmentId?: string): void;
+    registerDetailAction<T extends DBManagerSchema.TableName>(table: T, id: string, callback: (request: any, record: DBManagerSchema.RowBy<T>, db: any, input?: unknown) => any, segmentId?: string): void;
     /**
      * Get a table action callback. Looks up the segment-scoped action first, then
      * falls back to the table-base action of the same id.
      */
-    getTableAction<T extends DBManagerSchema.TableName>(table: T, id: string, segmentId?: string): ((request: any, records: DBManagerSchema.RowBy<T>[], db: any) => any) | undefined;
+    getTableAction<T extends DBManagerSchema.TableName>(table: T, id: string, segmentId?: string): ((request: any, records: DBManagerSchema.RowBy<T>[], db: any, input?: unknown) => any) | undefined;
     /**
      * Get a detail action callback. Looks up segment-scoped first, then base.
      */
-    getDetailAction<T extends DBManagerSchema.TableName>(table: T, id: string, segmentId?: string): ((request: any, record: DBManagerSchema.RowBy<T>, db: any) => any) | undefined;
+    getDetailAction<T extends DBManagerSchema.TableName>(table: T, id: string, segmentId?: string): ((request: any, record: DBManagerSchema.RowBy<T>, db: any, input?: unknown) => any) | undefined;
     /**
      * Get all registered table action ids visible in a given scope (segment + base).
      */

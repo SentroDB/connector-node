@@ -10,8 +10,8 @@ const composite = (table: string, segmentId: string | undefined, id: string) =>
 export class ActionRegistry {
   private static _instance: ActionRegistry;
 
-  private tableActions = new Map<string, (request: Request, records: any[], db: DatabaseHandler) => any>();
-  private detailActions = new Map<string, (request: Request, record: any, db: DatabaseHandler) => any>();
+  private tableActions = new Map<string, (request: Request, records: any[], db: DatabaseHandler, input?: unknown) => any>();
+  private detailActions = new Map<string, (request: Request, record: any, db: DatabaseHandler, input?: unknown) => any>();
 
   private constructor() {}
 
@@ -28,7 +28,7 @@ export class ActionRegistry {
   registerTableAction<T extends DBManagerSchema.TableName>(
     table: T,
     id: string,
-    callback: (request: any, records: DBManagerSchema.RowBy<T>[], db: any) => any,
+    callback: (request: any, records: DBManagerSchema.RowBy<T>[], db: any, input?: unknown) => any,
     segmentId?: string
   ): void {
     this.tableActions.set(composite(table, segmentId, id), callback);
@@ -40,7 +40,7 @@ export class ActionRegistry {
   registerDetailAction<T extends DBManagerSchema.TableName>(
     table: T,
     id: string,
-    callback: (request: any, record: DBManagerSchema.RowBy<T>, db: any) => any,
+    callback: (request: any, record: DBManagerSchema.RowBy<T>, db: any, input?: unknown) => any,
     segmentId?: string
   ): void {
     this.detailActions.set(composite(table, segmentId, id), callback);
@@ -54,7 +54,7 @@ export class ActionRegistry {
     table: T,
     id: string,
     segmentId?: string
-  ): ((request: any, records: DBManagerSchema.RowBy<T>[], db: any) => any) | undefined {
+  ): ((request: any, records: DBManagerSchema.RowBy<T>[], db: any, input?: unknown) => any) | undefined {
     if (segmentId) {
       const scoped = this.tableActions.get(composite(table, segmentId, id));
       if (scoped) return scoped;
@@ -69,7 +69,7 @@ export class ActionRegistry {
     table: T,
     id: string,
     segmentId?: string
-  ): ((request: any, record: DBManagerSchema.RowBy<T>, db: any) => any) | undefined {
+  ): ((request: any, record: DBManagerSchema.RowBy<T>, db: any, input?: unknown) => any) | undefined {
     if (segmentId) {
       const scoped = this.detailActions.get(composite(table, segmentId, id));
       if (scoped) return scoped;

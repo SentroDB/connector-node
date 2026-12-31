@@ -2,6 +2,7 @@ import { Request } from "koa";
 import type { Segment, SegmentVisibility } from "@sentrodb/connector-node-types";
 import { DatabaseHandler } from "../types/db";
 import type { AfterHook, BaseContext, BeforeHook, FieldWriter, Operation, ResultArrayByOp, ColumnName, TypedSegmentCondition, TypedSegmentOrderBy } from "../types/modelCustomizer";
+import { type ActionField, type ActionInput } from "../utils/action-input";
 import { slugify } from "../utils/helpers";
 export declare class ModelCustomizer<T extends DBManagerSchema.TableName> {
     readonly table: T;
@@ -43,10 +44,12 @@ export declare class ModelCustomizer<T extends DBManagerSchema.TableName> {
      * @param label - The display label for the action
      * @param callback - Function that receives array of records and performs the action
      * @param options.segmentId - If set, action only appears in this segment
+     * @param options.fields - Asked in a dialog first; the answers are the callback's last argument
      * @returns this for method chaining
      */
-    registerTableAction(id: string, label: string, callback: (request: Request, records: DBManagerSchema.RowBy<T>[], db: DatabaseHandler) => any, options?: {
+    registerTableAction(id: string, label: string, callback: (request: Request, records: DBManagerSchema.RowBy<T>[], db: DatabaseHandler, input: Record<string, string>) => any, options?: {
         segmentId?: string;
+        fields?: readonly ActionField[];
     }): this;
     /**
      * Register a detail/record action that operates on a single record
@@ -54,16 +57,28 @@ export declare class ModelCustomizer<T extends DBManagerSchema.TableName> {
      * @param label - The display label for the action
      * @param callback - Function that receives a single record and performs the action
      * @param options.segmentId - If set, action only appears in this segment
+     * @param options.fields - Asked in a dialog first; the answers are the callback's last argument
      * @returns this for method chaining
      */
-    registerDetailAction(id: string, label: string, callback: (request: Request, record: DBManagerSchema.RowBy<T>, db: DatabaseHandler) => any, options?: {
+    registerDetailAction(id: string, label: string, callback: (request: Request, record: DBManagerSchema.RowBy<T>, db: DatabaseHandler, input: Record<string, string>) => any, options?: {
         segmentId?: string;
+        fields?: readonly ActionField[];
     }): this;
-    addAction({ type, id, label, callback, segmentId }: {
+    /**
+     * Register a table or detail action.
+     * @param input.segment - Only offer the action in this segment: the value returned
+     *   by `createSegment`, or a slug. Throws if no segment has that slug.
+     * @param input.segmentId - Same as `segment`, by raw segment id
+     * @param input.fields - Asked in a dialog before the action runs. The answers are
+     *   validated and passed to the callback as `input`.
+     */
+    addAction<N extends string, V extends string, F extends ActionField<N, V>>({ type, id, label, callback, segment, segmentId, fields, }: {
         type: "table" | "detail";
         id: string;
         label: string;
-        callback: (request: Request, records: DBManagerSchema.RowBy<T> | DBManagerSchema.RowBy<T>[], db: DatabaseHandler) => any;
+        callback: (request: Request, records: DBManagerSchema.RowBy<T> | DBManagerSchema.RowBy<T>[], db: DatabaseHandler, input: ActionInput<F>) => any;
+        fields?: F[];
+        segment?: Segment | string;
         segmentId?: string;
     }): this;
     /**

@@ -20,6 +20,7 @@ import type {
   TypedSegmentCondition,
   TypedSegmentOrderBy,
 } from "../types/modelCustomizer";
+import { parseActionInput, type ActionField, type ActionInput } from "../utils/action-input";
 import { randomId, slugify, toArray, uniqueSlug } from "../utils/helpers";
 
 export class ModelCustomizer<T extends DBManagerSchema.TableName> {
@@ -168,15 +169,22 @@ export class ModelCustomizer<T extends DBManagerSchema.TableName> {
    * @param label - The display label for the action
    * @param callback - Function that receives array of records and performs the action
    * @param options.segmentId - If set, action only appears in this segment
+   * @param options.fields - Asked in a dialog first; the answers are the callback's last argument
    * @returns this for method chaining
    */
   registerTableAction(
     id: string,
     label: string,
-    callback: (request: Request, records: DBManagerSchema.RowBy<T>[], db: DatabaseHandler) => any,
-    options?: { segmentId?: string }
+    callback: (request: Request, records: DBManagerSchema.RowBy<T>[], db: DatabaseHandler, input: Record<string, string>) => any,
+    options?: { segmentId?: string; fields?: readonly ActionField[] }
   ): this {
-    this.actionRegistry.registerTableAction(this.table, id, callback, options?.segmentId);
+    this.actionRegistry.registerTableAction(
+      this.table,
+      id,
+      (request, records, db, input) =>
+        callback(request, records, db, parseActionInput(options?.fields ?? [], input)),
+      options?.segmentId
+    );
 
     const customization = this.customizationStore.getCustomization(this.table);
     const tableActions = customization.customization.tableActions || [];
@@ -187,7 +195,12 @@ export class ModelCustomizer<T extends DBManagerSchema.TableName> {
         ...customization.customization,
         tableActions: [
           ...tableActions,
-          { id, label, ...(options?.segmentId ? { segmentId: options.segmentId } : {}) },
+          {
+            id,
+            label,
+            ...(options?.segmentId ? { segmentId: options.segmentId } : {}),
+            ...(options?.fields?.length ? { fields: options.fields } : {}),
+          },
         ],
       },
     });
@@ -200,15 +213,22 @@ export class ModelCustomizer<T extends DBManagerSchema.TableName> {
    * @param label - The display label for the action
    * @param callback - Function that receives a single record and performs the action
    * @param options.segmentId - If set, action only appears in this segment
+   * @param options.fields - Asked in a dialog first; the answers are the callback's last argument
    * @returns this for method chaining
    */
   registerDetailAction(
     id: string,
     label: string,
-    callback: (request: Request, record: DBManagerSchema.RowBy<T>, db: DatabaseHandler) => any,
-    options?: { segmentId?: string }
+    callback: (request: Request, record: DBManagerSchema.RowBy<T>, db: DatabaseHandler, input: Record<string, string>) => any,
+    options?: { segmentId?: string; fields?: readonly ActionField[] }
   ): this {
-    this.actionRegistry.registerDetailAction(this.table, id, callback, options?.segmentId);
+    this.actionRegistry.registerDetailAction(
+      this.table,
+      id,
+      (request, record, db, input) =>
+        callback(request, record, db, parseActionInput(options?.fields ?? [], input)),
+      options?.segmentId
+    );
 
     const customization = this.customizationStore.getCustomization(this.table);
     const recordActions = customization.customization.recordActions || [];
@@ -219,24 +239,53 @@ export class ModelCustomizer<T extends DBManagerSchema.TableName> {
         ...customization.customization,
         recordActions: [
           ...recordActions,
-          { id, label, ...(options?.segmentId ? { segmentId: options.segmentId } : {}) },
+          {
+            id,
+            label,
+            ...(options?.segmentId ? { segmentId: options.segmentId } : {}),
+            ...(options?.fields?.length ? { fields: options.fields } : {}),
+          },
         ],
       },
     });
     return this;
   }
 
-  addAction({ type, id, label, callback, segmentId }: {
+  /**
+   * Register a table or detail action.
+   * @param input.segment - Only offer the action in this segment: the value returned
+   *   by `createSegment`, or a slug. Throws if no segment has that slug.
+   * @param input.segmentId - Same as `segment`, by raw segment id
+   * @param input.fields - Asked in a dialog before the action runs. The answers are
+   *   validated and passed to the callback as `input`.
+   */
+  addAction<N extends string, V extends string, F extends ActionField<N, V>>({
+    type, id, label, callback, segment, segmentId, fields,
+  }: {
     type: "table" | "detail",
     id: string,
     label: string,
-    callback: (request: Request, records: DBManagerSchema.RowBy<T> | DBManagerSchema.RowBy<T>[], db: DatabaseHandler) => any,
+    callback: (request: Request, records: DBManagerSchema.RowBy<T> | DBManagerSchema.RowBy<T>[], db: DatabaseHandler, input: ActionInput<F>) => any,
+    fields?: F[],
+    segment?: Segment | string,
     segmentId?: string,
   }) {
+    if (typeof segment === "string") {
+      const found = this.getSegment(segment);
+      if (!found) {
+        throw new Error(
+          `Action "${id}": table "${this.table}" has no segment "${segment}". Create the segment before the action.`
+        );
+      }
+      segmentId = found.id;
+    } else if (segment) {
+      segmentId = segment.id;
+    }
+
     if (type === "table") {
-      return this.registerTableAction(id, label, callback as any, { segmentId });
+      return this.registerTableAction(id, label, callback as any, { segmentId, fields });
     } else {
-      return this.registerDetailAction(id, label, callback as any, { segmentId });
+      return this.registerDetailAction(id, label, callback as any, { segmentId, fields });
     }
   }
 
